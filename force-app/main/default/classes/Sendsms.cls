@@ -14,9 +14,9 @@ public class Sendsms
         Twillio_Configuration__mdt twillioMetdataRec = [SELECT accountSid__c,Token__c
                                                         FROM Twillio_Configuration__mdt];
         
-        accountSid = twillioMetdataRec.accountSid__c;//'AC5f67b6f651bf2ee738903d78e21e698e';
+        accountSid = twillioMetdataRec.accountSid__c;
         
-        token = twillioMetdataRec.Token__c;//'56aa2e01c7db60e99a7cef7c72b6ab87';
+        token = twillioMetdataRec.Token__c;
         
         fromPhNumber = '+16122301288';
     }
