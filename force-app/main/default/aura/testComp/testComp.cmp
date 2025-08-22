@@ -1,0 +1,7 @@
+<aura:component controller = "someCtrl12" implements="force:appHostable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,forceCommunity:availableForAllPageTypes,force:lightningQuickAction" access="global" >
+	<lightning:button label="Submit"
+                                              class="slds-m-top--medium"
+                                              variant="brand"
+                                              onclick="{!c.sendItem}"/>
+    hello
+</aura:component>

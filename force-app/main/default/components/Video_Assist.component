@@ -1,0 +1,319 @@
+<apex:component controller="VideoAssistContoller" allowDML="true">
+    <apex:slds />
+    <style>
+        video {
+            width: 100%;
+        }
+
+        .btnClass {
+            width: 100% !important;
+            background-color: #23AAE2 !important;
+        }
+
+        .textStyling {
+            font-family: Nunito Sans Regular !important;
+            color: #23AAE2 !important;
+        }
+    </style>
+    <meta name="viewport" content="initial-scale=1, maximum-scale=1"/>
+    <apex:attribute name="isScreenShare" assignTo="{!shareScreen}" type="Boolean" description="isScreenShare"
+                    required="true" default="false"/>
+    <apex:attribute name="recordId" assignTo="{!accId}" type="String" description="recordId" required="true"/>
+    <apex:attribute name="displayVideo" assignTo="{!showVideo}" type="Boolean" description="showVideo" required="true"/>
+    <apex:attribute name="CustomerScreen" assignTo="{!isCustomer}" type="Boolean" description="isCustomer"
+                    required="true"/>
+    <apex:attribute name="UID" type="String" assignTo="{!UniqueId}" description="UID" required="true"/>
+
+    <apex:includeScript value="{!$Resource.cometd}"/>
+    <apex:includeScript value="{!$Resource.jquery}"/>
+    <apex:includeScript value="{!$Resource.json2}"/>
+    <apex:includeScript value="{!$Resource.jquery_cometd}"/>
+    <script src="https://rtcmulticonnection.herokuapp.com/dist/RTCMultiConnection.min.js"></script>
+    <script src="https://rtcmulticonnection.herokuapp.com/socket.io/socket.io.js"></script>
+    <apex:outputPanel id="openModal">
+        <script>
+            debugger;
+
+            const videoStreams = {};
+            const setupCameraSelector = async function () {
+                const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'videoinput');
+                const selector = document.getElementById("videoSource");
+                selector.innerText = "";
+                devices.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.innerText = device.label;
+                    selector.appendChild(option);
+                });
+            };
+
+            const updateVideoStreamForUser = (userId, stream) => {
+                const existingStream = videoStreams[userId];
+                if (!existingStream) {
+                    videoStreams[userId] = stream;
+                    return;
+                }
+                const video = document.getElementById(existingStream.id);
+                if (video) {
+                    video.parentNode.removeChild(video);
+                    videoStreams[userId] = stream;
+                }
+            }
+
+            window.onload = function () {
+
+                if ({!isCustomer}) {
+                    debugger;
+
+                    var b = '{!UIDs}';
+                    connection.openOrJoin(b, function (isJoined, roomid, error) {
+                        debugger;
+                        if (isJoined === false) {
+                            alert(error);
+                        } else {
+                            console.log('Successfully joined the room.');
+                            publishSomeEvent();
+                            setupCameraSelector();
+                            return false;
+                        }
+                    });
+                }
+            }
+            var isScreenShare = '{!shareScreen}'
+            isScreenShare = isScreenShare === 'true';
+            var connection = new RTCMultiConnection();
+            connection.socketURL = 'https://rtcmulticonnection.herokuapp.com:443/';
+            connection.sdpConstraints.mandatory = {
+                OfferToReceiveAudio: true,
+                OfferToReceiveVideo: true
+            };
+
+            connection.session = {
+                audio: true,
+                video: !isScreenShare,
+                screen: {!isCustomer} && isScreenShare
+            }
+            ;
+
+            var CodecsHandler = connection.CodecsHandler;
+
+            var bitrates = 512;
+            connection.processSdp = function (sdp) {
+                var codecs = 'vp8';
+
+                if (codecs.length) {
+                    sdp = CodecsHandler.preferCodec(sdp, codecs.toLowerCase());
+                }
+
+                sdp = CodecsHandler.setApplicationSpecificBandwidth(sdp, {
+                    audio: 128,
+                    video: bitrates,
+                    screen: bitrates
+                });
+
+                sdp = CodecsHandler.setVideoBitrates(sdp, {
+                    min: bitrates * 8 * 1024,
+                    max: bitrates * 8 * 1024,
+                });
+                return sdp;
+            };
+
+            connection.iceServers = [
+                {
+                    urls: 'stun:stun.l.google.com:19302'
+                },
+                {
+                    urls: 'turn:numb.viagenie.ca',
+                    credential: 'muazkh',
+                    username: 'webrtc@live.com'
+                }
+            ];
+
+            connection.onUserStatusChanged = function (event, dontWriteLogs) {
+                console.info(event.userid, event.status);
+                if (event.status === 'offline') {
+                    updateVideoStreamForUser(event.userid);
+                }
+            };
+
+            connection.onstreamended = function (event) {
+            }
+
+            connection.onstream = e => {
+                console.log(e);
+                let video = document.getElementById(e.streamid);
+                if (video) {
+                    video.srcObject = e.stream;
+                    return;
+                }
+                const parentNode = (document.body || document.documentElement);
+                parentNode.insertBefore(e.mediaElement, parentNode.firstChild);
+                var played = e.mediaElement.play();
+                updateVideoStreamForUser(e.userid, e.stream);
+
+                if (typeof played !== 'undefined') {
+                    played.catch(function () {
+                        /*** iOS 11 doesn't allow automatic play and rejects ***/
+                    }).then(function () {
+                        setTimeout(function () {
+                            e.mediaElement.play();
+                        }, 2000);
+                    });
+                    return;
+                }
+
+                setTimeout(function () {
+                    e.mediaElement.play();
+                }, 2000);
+            }
+
+            if ({!!showVideo}) {
+                connection.mediaConstraints.video = false;
+            }
+
+            async function cameraswitch(deviceId) {
+                const localStream = videoStreams[connection.userid] || {};
+                var video = document.getElementById(localStream.id);
+                if (videoStreams[connection.userid]) {
+                    localStream.getTracks().forEach(track => {
+                        track.stop();
+                    });
+                    localStream.dispatchEvent(new Event('ended'));
+                }
+                connection.codecs.video = 'VP8';
+                connection.bandwidth = { // all values in kbits/per/seconds
+                    audio: 192,
+                    video: 512,
+                    screen: 512
+                };
+
+                connection.mediaConstraints.video = {deviceId: {exact: deviceId}};
+
+                connection.addStream({
+                    video: true,
+                    oneway: true
+                });
+            }
+
+            function screenShare() {
+                debugger;
+                connection.addStream({
+                    screen: true,
+                    oneway: true
+                });
+
+            }
+
+            function takepicture() {
+                debugger;
+                var video = document.querySelector('video');
+                var photo = null;
+                photo = document.getElementById('photo');
+                var canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth || video.clientWidth;
+                canvas.height = video.videoHeight || video.clientHeight;
+
+                var context = canvas.getContext('2d');
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                var data = canvas.toDataURL('image/jpeg');
+                console.log(data);
+                //photo.setAttribute('src', data);
+                createAttachment(data);
+            }
+
+
+            function someFunc() {
+                debugger;
+                var lexOrigin = "https://mychatapp-dev-ed.lightning.force.com";
+                parent.postMessage('Sent', lexOrigin);
+                // window.open(window.location.href + '&isChildWindow=true', 'Chat App', 'width=250,height=900,0,status=0');
+
+                var evtName = '{!PlatformEvtName}';
+                $.cometd.init({
+                    url: window.location.protocol + '//' + window.location.hostname + '/cometd/47.0',
+                    appendMessageTypeToURL: false,
+                    requestHeaders: {Authorization: 'OAuth {!$Api.Session_ID}'}
+                });
+                debugger;
+                $.cometd.subscribe('/event/Chat__e', function (message) {
+                    debugger;
+                    connection.openOrJoin(message.data.payload.UID__c, function (isRoomOpened, roomid, error) {
+                        if (error) {
+                            alert('Error: ' + error);
+                        }
+
+                        if (isRoomOpened === true) {
+                            // alert('Successfully created the room.');
+                        }
+                    });
+                });
+                debugger;
+                if ({!!showVideo}) {
+                    $.cometd.subscribe('/event/Image_Captured__e', function (message) {
+                        photo = document.getElementById('photo');
+                        photo.setAttribute('src', message.data.payload.Image_URI__c);
+                    })
+                }
+            }
+        </script>
+    </apex:outputPanel>
+    <img id="photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+         alt="The screen capture will appear in this box."/>
+    <apex:form >
+        <!--<apex:actionFunction name="changeCameraFlag" action="{!changeCameraFlag}" reRender="openModal">
+</apex:actionFunction>-->
+        <apex:actionFunction name="createAttachment" action="{!createAttachmentInApex}" rerender="">
+            <apex:param name="srcURI" value=""/>
+        </apex:actionFunction>
+        <apex:actionFunction name="publishSomeEvent" action="{!insertChats}" rerender="fakeresults"/>
+    </apex:form>
+    <apex:form rendered="{!isCustomer}">
+        <div class="slds-grid slds-grid_vertical">
+            <div class="slds-col">
+                <apex:commandButton styleClass="slds-button slds-button_brand btnClass" id="pic" value="Take Photo"
+                                    onclick="takepicture();return false;"></apex:commandButton>
+            </div>
+            <div class="slds-col slds-p-top_small">
+                <select styleClass="slds-select textStyling" id="videoSource"
+                        onchange="cameraswitch(this.value);return false;"></select>
+            </div>
+            <div class="slds-col slds-p-top_small">
+                <apex:commandButton styleClass="slds-button slds-button_brand btnClass" rendered="{!shareScreen}"
+                                    id="share_screen" value="Screen Share"
+                                    onclick="screenShare();return false;"></apex:commandButton>
+            </div>
+        </div>
+    </apex:form>
+
+    <apex:form id="main_form" rendered="{!!isCustomer}">
+
+        <div class="slds-grid slds-grid_vertical"
+             style="{!IF(AND(shareScreen,NOT(showMenu)),'display:block','display:none')}">
+            <div class="slds-col">
+                <div class="slds-col slds-p-top_small">
+                    <apex:commandButton styleClass="slds-button slds-button_brand btnClass" id="share_screen"
+                                        value="Screen Share" onclick="screenShare();return false;"></apex:commandButton>
+                </div>
+            </div>
+        </div>
+
+        <div class="slds-grid slds-grid_vertical" style="{!IF(showMenu,'display:block','display:none')}">
+            <div class="slds-col">
+                <apex:selectList styleClass="slds-select textStyling" size="1" value="{!sendingOption}">
+                    <apex:selectOptions value="{!Options}"/>
+                    <apex:actionSupport event="onchange" action="{!fillOption}" reRender="openModal,selectedVal"/>
+                </apex:selectList>
+            </div>
+            <div class="slds-col slds-p-top_small">
+                <apex:inputText styleClass="slds-input textStyling" value="{!selectedEmail}" id="selectedVal"/>
+            </div>
+            <div class="slds-col slds-p-top_small">
+                <apex:commandButton styleClass="slds-button slds-button_brand btnClass" id="send_Email"
+                                    value="{!BtnName}" action="{!sendEmail}" reRender="main_form"
+                                    oncomplete="someFunc();return false;">
+                </apex:commandButton>
+            </div>
+        </div>
+    </apex:form>
+</apex:component>

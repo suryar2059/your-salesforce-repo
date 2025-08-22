@@ -1,0 +1,9 @@
+<apex:page standardStylesheets="false" showHeader="false">    
+    <apex:outputPanel rendered="{!($CurrentPage.parameters.PageName == 'Chat_App')}" >
+        <c:Chat_Form TemplateId="{!$CurrentPage.parameters.TemplateId}" UID="{!$CurrentPage.parameters.UID}"/>
+    </apex:outputPanel>            
+    <apex:outputPanel rendered="{!!($CurrentPage.parameters.PageName == 'Chat_App')}" >
+        <c:Video_Assist isScreenShare="{!$CurrentPage.parameters.isScreenShare}" recordId="{!$CurrentPage.parameters.recordId}" displayVideo="{!$CurrentPage.parameters.showVideo}"
+                        CustomerScreen="{!$CurrentPage.parameters.isCustomer}" UID="{!$CurrentPage.parameters.UIDs}"/>
+    </apex:outputPanel>
+</apex:page>

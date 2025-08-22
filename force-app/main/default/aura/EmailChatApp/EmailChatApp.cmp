@@ -1,0 +1,230 @@
+<aura:component controller="EmailChatAppCtrl"
+                implements="force:hasRecordId,force:appHostable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,forceCommunity:availableForAllPageTypes,force:lightningQuickAction,force:hasSObjectName"
+                access="global">
+    <aura:attribute name="contactInfo" type="String" default=""/>
+    <aura:attribute name="customerEmail" type="String" default=""/>
+    <aura:attribute name="customerPhone" type="String" default=""/>
+    <aura:attribute name="recordId" type="String" default=""/>
+    <aura:attribute name="ChatMessage" type="String" default=""/>
+    <aura:attribute name="UID" type="String" default=""/>
+    <aura:attribute name="uploadedFileId" type="String" default=""/>
+    <aura:attribute name="formOptions" type="List" default="[]"/>
+    <aura:attribute name="showForm" type="Boolean" default="true"/>
+    <aura:attribute name="showMessageBox" type="Boolean" default="false"/>
+    <aura:attribute name="isInitialTransaction" type="Boolean" default="true"/>
+    <aura:attribute name="showOptionsBox" type="Boolean" default="false"/>
+    <aura:attribute name="messages" type="List" default="[]"/>
+    <aura:attribute name="options" type="List" default="[
+                                                        {'label': 'Send Text Message', 'value': 'SMS'},
+                                                        {'label': 'Send Form', 'value': 'Send_Form'},
+                                                        ]"/>
+    <aura:attribute name="sendingOptions" type="List" default="[
+
+                                                               {'label': 'Send a Form', 'value': 'Form'},                                                               
+                                                               {'label': 'Send a Question', 'value': 'Text'},
+                                                               {'label': 'Screen Share', 'value': 'Screen_Share'},
+                                                               {'label': 'Web Calling', 'value': 'Web_Call'},
+                                                               {'label': 'Upload Image/File', 'value': 'Upload_Data'}
+                                                               ]"/>
+    <aura:attribute name="sendingSubOptions" type="List" default="[
+                                                                  {'label': 'Email', 'value': 'Email'},
+                                                                  {'label': 'Text', 'value': 'Text'}
+                                                                  ]"/>
+    <aura:attribute name="domainName" type="String" default=""/>
+
+    <aura:attribute name="questionOptions" type="List" default="[]"/>
+    <aura:attribute name="textOptions" type="List" default="[
+                                                            {'label': 'Ask Vehicle Info', 'value': 'Ask Vehicle Info'},
+                                                            {'label': 'Ask Accident Info', 'value': 'Ask Accident Info'}
+                                                            ]"/>
+    <aura:attribute name="showDetails" type="Boolean" default="false"/>
+    <aura:attribute name="selectedSendingOption" type="String" default=""/>
+    <aura:attribute name="selectedOption" type="String" default=""/>
+    <aura:attribute name="seconds" type="Integer" default="0"/>
+    <aura:attribute name="sendingSubOption" type="String" default=""/>
+    <aura:attribute name="isLoading" type="Boolean" default="false"/>
+    <!-- Holds the streaming event subscription -->
+    <aura:attribute name="subscription" type="Map"/>
+    <aura:attribute name="baseURL" type="String"/>
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}"/>
+    <lightning:utilityBarAPI aura:id="utilitybar" />
+
+    <aura:handler name="change" value="{!v.recordId}" action="{!c.getPhoneNumber}"/>
+
+    <lightning:empApi aura:id="empApi"/>
+
+    <aura:if isTrue="{!v.isLoading}">
+        <div class="demo-only">
+            <div class="slds-spinner_container ">
+                <div role="status" class="slds-spinner slds-spinner_medium slds-spinner_brand">
+                    <span class="slds-assistive-text">Loading</span>
+                    <div class="slds-spinner__dot-a"></div>
+                    <div class="slds-spinner__dot-b"></div>
+                    <div class="custom-loading-text">
+                        Sending...
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </aura:if>
+
+
+    <lightning:layout multipleRows="true">
+        <lightning:layoutItem padding="around-small" size="12">
+            <center>
+                <lightning:avatar size="large" src="{!$Resource.ChatAppLogo}" initials="SL"
+                                  fallbackIconName="standard:person_account" alternativeText="Spark Labs"
+                                  class="slds-m-right_small"/>
+            </center>
+            <lightning:buttonIcon iconName="utility:back" variant="bare" onclick="{! c.reset }"
+                                  alternativeText="Settings" title="Settings"/>
+        </lightning:layoutItem>
+        <aura:if isTrue="{! v.showForm}">
+            <aura:set attribute="else">
+                    <aura:if
+                            isTrue="{!or(v.selectedSendingOption == 'Web_Call',v.selectedSendingOption == 'Screen_Share')}">
+                        <lightning:layoutItem padding="around-small" size="12">
+                            <label class="CommunicationLabel" style="font-size: large">Customer Video will appear here –
+                                Request the customer to grant access for video when prompted</label>
+                        </lightning:layoutItem>
+                        <lightning:layoutItem padding="around-small" size="12">
+
+                        <lightning:button class="sendBtn" variant="brand" label="Back" title="Send"
+                                          onclick="{! c.reset }"
+                        />
+                        </lightning:layoutItem>
+                        <aura:set attribute="else">
+
+                            <lightning:layoutItem padding="around-small" size="12">
+                                <label class="CommunicationLabel" style="font-size: large">Awaiting Response ! The
+                                    response from the recipient should appear below:
+                                    <br/>Time Elapsed: {!v.seconds} seconds</label>
+                            </lightning:layoutItem>
+                            <aura:if isTrue="{! and(v.seconds == 30,empty(v.messages))}">
+                                <lightning:layoutItem padding="around-small" size="12">
+                                    <lightning:button class="sendBtn" variant="brand" label="Back" title="Send"
+                                                      onclick="{! c.reset }"
+                                    />
+                                </lightning:layoutItem>
+                            </aura:if>
+                        </aura:set>
+                    </aura:if>
+
+            </aura:set>
+            <lightning:layoutItem padding="around-small" size="12">
+                <label class="CommunicationLabel">Type Of Communication</label>
+                <lightning:combobox label="Form Types"
+                                    class="MenuItems"
+                                    variant="label-hidden"
+                                    placeholder="Make a Selection"
+                                    options="{!v.sendingOptions}"
+                                    value="{!v.selectedSendingOption}"
+                                    onchange="{!c.changeSendingOptions}"/>
+            </lightning:layoutItem>
+
+
+            <aura:if
+                    isTrue="{!and(v.selectedSendingOption != 'Screen_Share',and(v.selectedSendingOption != 'Web_Call',not(empty(v.selectedSendingOption))))}">
+                <aura:if isTrue="{!v.selectedSendingOption == 'Text'}">
+                    <lightning:layoutItem padding="around-small" size="12">
+                        <lightning:combobox variant="label-hidden"
+                                            placeholder="Select Question to Send"
+                                            options="{!v.questionOptions}"
+                                            onchange="{!c.changeQuestionOptions}"/>
+                    </lightning:layoutItem>
+                </aura:if>
+
+                <aura:if isTrue="{!v.selectedSendingOption == 'Form'}">
+                    <lightning:layoutItem padding="around-small" size="12">
+
+                        <lightning:combobox aura:id="Form_Types" label="Form Types"
+                                            variant="label-hidden"
+                                            placeholder="Select Form to Send"
+                                            onchange="{!c.changeQuestionOptions}"
+                                            options="{!v.formOptions}"/>
+                    </lightning:layoutItem>
+                </aura:if>
+
+                <lightning:layoutItem padding="around-small" size="12">
+                    <lightning:combobox variant="label-hidden"
+                                        placeholder="Email/Text"
+                                        value="{!v.sendingSubOption}"
+                                        options="{!v.sendingSubOptions}"
+                                        onchange="{!c.changeSendingSubOptions}"/>
+                </lightning:layoutItem>
+
+                <lightning:layoutItem padding="around-small" size="12">
+                    <lightning:input value="{!v.contactInfo}" class="contactInfo" name="contactInfo"
+                                     variant="label-hidden" placeholder="Enter Phone Number/Email"/>
+                </lightning:layoutItem>
+
+                <lightning:layoutItem padding="around-small" size="12">
+                    <lightning:button class="sendBtn" variant="brand" label="Send" title="Send"
+                                      onclick="{! c.sendData }"
+                                      disabled="{!!and(or(not(empty(v.selectedOption)),v.selectedSendingOption == 'Upload_Data'),and(not(empty(v.selectedSendingOption)),not(empty(v.contactInfo))))}"/>
+                </lightning:layoutItem>
+            </aura:if>
+        </aura:if>
+
+        <aura:if isTrue="{!or(v.selectedSendingOption == 'Web_Call',v.selectedSendingOption == 'Screen_Share')}">
+            <lightning:layoutItem padding="horizontal-small" size="12" class="videoContainer">
+                <iframe class="videoFrame" allow="microphone *; camera *"
+                        src="{! v.baseURL + '/apex/Video_Assist?recordId=' + v.recordId + '&amp;isScreenShare=' + (v.selectedSendingOption == 'Screen_Share')}"/>
+            </lightning:layoutItem>
+        </aura:if>
+
+        <lightning:layoutItem padding="around-small" size="12">
+            <aura:if isTrue="{!not(empty(v.uploadedFileId))}">
+                <lightning:fileCard fileId="{!v.uploadedFileId}" description="Sample Description"/>
+            </aura:if>
+            <aura:iteration items="{!v.messages}" var="item">
+                <p>{!item}</p>
+                <br/>
+            </aura:iteration>
+        </lightning:layoutItem>
+
+        <!--     <aura:if isTrue = "{showDetails}">
+                 <lightning:layoutItem padding="around-small" size = "12">
+                     <lightning:input value = "{!v.PhoneNumber}" name="PhoneNumber" placeholder="Enter Phone Number" label="Enter Phone Number" />
+                 </lightning:layoutItem>
+                 <lightning:layoutItem padding="around-small" size = "12">
+                     <lightning:radioGroup name="radioGroup"
+                                           variant = "label-hidden"
+                                           options="{! v.options }"
+                                           value="{! v.value }"
+                                           onchange = "{!c.changeSendingOption}"
+                                           type="radio"
+                                           class="customRadioCls"/>
+                 </lightning:layoutItem>
+                 <lightning:layoutItem padding="around-small" size = "12">
+                     <aura:if isTrue = "{!v.value == 'SMS'}">
+                         <lightning:textarea name="input3" value = "{!v.ChatMessage}" label="Enter Message" placeholder="type here..."/>
+                     </aura:if>
+                     <aura:if isTrue = "{!v.value == 'Send_Form'}">
+                         <lightning:combobox aura:id="Form_Types" label="Form Types"
+                                             placeholder="Choose Form Types"
+                                             value="{!v.currentFormOption}"
+                                             options="{!v.formOptions}"/>
+                     </aura:if>
+                 </lightning:layoutItem>
+                 <lightning:layoutItem padding="around-small" size = "12">
+                     <aura:if isTrue = "{!not(empty(v.value))}">
+                         <lightning:button disabled = "{!not(or(not(empty(v.ChatMessage)),not(empty(v.formOptions))))}" variant="brand" label="Send" title="Email Form" onclick="{! c.sendMessage }" />
+                     </aura:if>
+                 </lightning:layoutItem>
+                 <lightning:layoutItem padding="around-small" size = "12">
+                     dsfdsf
+                     {!v.uploadedFileId}
+                     <aura:if isTrue = "{!not(empty(v.uploadedFileId))}">
+                         <lightning:fileCard fileId="{!v.uploadedFileId}" description="Sample Description" />
+                     </aura:if>
+                     <aura:iteration items="{!v.messages}" var="item">
+                         <p>{!item}</p>
+                         <br/>
+                     </aura:iteration>
+                 </lightning:layoutItem>
+             </aura:if>-->
+    </lightning:layout>
+
+</aura:component>

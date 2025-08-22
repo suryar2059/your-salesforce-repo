@@ -1,0 +1,73 @@
+<aura:component controller="lightningChatFormCtrl"
+                implements="force:appHostable,lightning:isUrlAddressable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,forceCommunity:availableForAllPageTypes,force:lightningQuickAction"
+                access="global">
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}"
+                  description="Handler for valueInit event fired when the component has been initialised"/>
+    <aura:attribute name="Appliance_Number" type="String" default=""/>
+    <aura:attribute name="Year_Purchased" type="String" default=""/>
+    <aura:attribute name="Serial_Number" type="String" default=""/>
+    <aura:attribute name="UID" type="String"/>
+    <aura:attribute name="TemplateId" type="String"/>
+    <aura:attribute name="FormFields" type="List" default="{}"/>
+    <aura:attribute name="isSubmitted" type="Boolean" default="false"/>
+    <aura:attribute name="isLoading" type="Boolean" default="true"/>
+    <aura:attribute name="isDuplicate" type="Boolean" default="false"/>
+
+
+    <aura:if isTrue="{!v.isLoading}">
+        <lightning:spinner variant="brand" alternativeText="Loading" size="medium"/>
+    </aura:if>
+    <aura:if isTrue="{!v.isSubmitted}">
+        <div class="slds-text-heading_large">
+            Thanks for providing the information – your request has been securely submitted
+        </div>
+    </aura:if>
+    <aura:if isTrue="{!!v.isSubmitted}">
+        <aura:if isTrue="{!!v.isDuplicate}">
+            <aura:set attribute="else">
+                <div class="slds-text-heading_large">
+                    This is a Duplicate Request
+                </div>
+            </aura:set>
+            <div class="slds-col slds-col--padded slds-p-top--large">
+                <lightning:layout class="slds-page-header slds-page-header--object-home">
+                    <lightning:layoutItem>
+                        <lightning:icon iconName="action:goal" alternativeText="My chat"/>
+                    </lightning:layoutItem>
+                    <lightning:layoutItem padding="horizontal-small">
+                        <div class="page-section page-header">
+                            <h1 class="slds-text-heading--label">chat</h1>
+                            <h2 class="slds-text-heading--medium">My chat</h2>
+                        </div>
+                    </lightning:layoutItem>
+                </lightning:layout>
+
+
+                <div aria-labelledby="newCampaingForm">
+
+                    <!-- BOXED AREA -->
+                    <fieldset class="slds-box slds-theme--default slds-container--small">
+
+                        <!-- CREATE NEW Campaing FORM -->
+                        <form class="slds-form--stacked">
+
+                            <!-- For Name Field -->
+                            <aura:iteration items="{!v.FormFields}" var="FormField">
+                                <lightning:input aura:id="Name"
+                                                 label="{!FormField.Form_Template_Fields__r.Field_Name__c}"
+                                                 required="true" value="{!FormField.Answers__c}"/>
+                            </aura:iteration>
+
+                            <lightning:button label="Submit"
+                                              class="slds-m-top--medium"
+                                              variant="brand"
+                                              onclick="{!c.sendItem}"/>
+                        </form>
+                    </fieldset>
+                    <!-- / BOXED AREA -->
+
+                </div>
+            </div>
+        </aura:if>
+    </aura:if>
+</aura:component>

@@ -1,0 +1,17 @@
+<aura:component implements="force:appHostable,lightning:isUrlAddressable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,forceCommunity:availableForAllPageTypes,force:lightningQuickAction" access="global" >
+    <aura:handler name="init" value="{!this}" action="{!c.doInit}" description="Handler for valueInit event fired when the component has been initialised"/>
+    <aura:attribute name = "UID" type = "String" default = ""/>
+    <aura:attribute name = "TemplateId" type = "String" default = ""/>
+    <aura:attribute name = "showUpload" type = "Boolean" default = "false"/>
+    <aura:attribute name = "showComponents" type = "Boolean" default = "false"/>
+    
+    <aura:if isTrue = "{!v.showComponents}">
+        <aura:if isTrue = "{!v.showUpload}">
+            <aura:set attribute="else">  
+                <c:lightningChatForm TemplateId = "{!v.TemplateId}" UID = "{!v.UID}"/>
+            </aura:set>
+            <c:uploadImage UID = "{!v.UID}"/>
+        </aura:if>
+    </aura:if>
+    
+</aura:component>

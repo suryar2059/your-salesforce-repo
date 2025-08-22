@@ -1,0 +1,40 @@
+<apex:page standardStylesheets="false" showHeader="false">
+    <apex:includeLightning />
+    <script src="http://surydev-smsservice.cs95.force.com/Form/lightning/lightning.out.js"></script>
+
+        
+    <script>
+            $Lightning.use("c:Chat_Form", function() {
+
+                $Lightning.createComponent(
+
+                    "c:lightningChatForm",
+
+                    { "TemplateId" : "{!$CurrentPage.parameters.TemplateId}",
+                       "UID" : "{!$CurrentPage.parameters.UID}"
+                    },
+
+                    "Con",
+
+                    function(cmp) {
+debugger;
+                        console.log("Component is created!");
+
+                        console.log(cmp);
+
+                    });
+
+                });
+
+        
+
+          </script>
+    
+   <body style="background:rgb(235,235,235)"> <!--style="background-image:url('{!$Resource.Hero_Image}');"-->
+       <center>
+      <div id = "Con">
+          <p>{!$CurrentPage.parameters.TemplateId}</p>
+           </div>
+       </center>
+</body>
+</apex:page>

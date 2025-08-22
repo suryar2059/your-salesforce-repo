@@ -1,0 +1,11 @@
+<aura:component implements="force:appHostable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,forceCommunity:availableForAllPageTypes,force:lightningQuickAction" access="global" >
+    <lightning:overlayLibrary aura:id="overlayLib"/>   
+    <aura:attribute name="recordId" type="String" />
+    <lightning:card title="Capture Customer Interview">
+        <aura:set attribute="actions">
+            <lightning:button variant="brand" label="Capture Customer Interview" title="Open Modal" onclick="{! c.handleClick }" />
+        </aura:set>
+        <p class="slds-p-horizontal_small">
+        </p>
+    </lightning:card>
+</aura:component>

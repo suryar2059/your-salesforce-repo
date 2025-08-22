@@ -1,0 +1,4 @@
+<apex:page showHeader="false" standardStylesheets="false">
+    <c:Video_Assist isScreenShare="{!$CurrentPage.parameters.isScreenShare}" recordId="{!$CurrentPage.parameters.recordId}" displayVideo="{!$CurrentPage.parameters.showVideo}"
+                    CustomerScreen="{!$CurrentPage.parameters.isCustomer}" UID="{!$CurrentPage.parameters.UIDs}"/>
+</apex:page>
